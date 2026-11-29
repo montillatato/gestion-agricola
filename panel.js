@@ -63,7 +63,13 @@ function pintarPanel() {
 function rangoPeriodo() {
   const hoy = new Date(), y = hoy.getFullYear(), m = hoy.getMonth();
   const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+  // Semanas de domingo a sábado: la semana de trabajo cierra el sábado.
+  const domingo = new Date(y, m, hoy.getDate() - hoy.getDay());
+  const corrido = n => new Date(domingo.getFullYear(), domingo.getMonth(), domingo.getDate() + n);
   switch (P.periodo) {
+    case 'sem': return [iso(domingo), iso(hoy)];
+    case 'semant': return [iso(corrido(-7)), iso(corrido(-1))];
+    case '2sem': return [iso(corrido(-7)), iso(hoy)];
     case 'mes': return [iso(new Date(y, m, 1)), iso(hoy)];
     case 'mesant': return [iso(new Date(y, m - 1, 1)), iso(new Date(y, m, 0))];
     case '3m': return [iso(new Date(y, m - 2, 1)), iso(hoy)];
@@ -88,7 +94,8 @@ function htmlCostos(d) {
   const opt = (v, et, actual) => `<option value="${esc(v)}"${v === actual ? ' selected' : ''}>${esc(et)}</option>`;
 
   const filtros = `<div class="filtros">
-    <select data-filtro="periodo">${[['camp', 'Esta campaña'], ['campant', 'Campaña anterior'], ['mes', 'Este mes'], ['mesant', 'Mes anterior'],
+    <select data-filtro="periodo">${[['camp', 'Esta campaña'], ['campant', 'Campaña anterior'], ['sem', 'Esta semana'], ['semant', 'Semana anterior'],
+      ['2sem', 'Últimas 2 semanas'], ['mes', 'Este mes'], ['mesant', 'Mes anterior'],
       ['3m', 'Últimos 3 meses'], ['12m', 'Últimos 12 meses'], ['todo', 'Todo']].map(([v, et]) => opt(v, et, P.periodo)).join('')}</select>
     <select data-filtro="finca">${opt('', 'Todas las fincas', P.finca)}${fincas.map(f => opt(f, f, P.finca)).join('')}</select>
     <select data-filtro="categoria">${opt('', 'Todas las categorías', P.categoria)}${cats.map(c => opt(c, c, P.categoria)).join('')}</select>

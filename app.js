@@ -91,8 +91,28 @@ let foto = null;      // {full, mini} en base64
 
 function bajar() { requestAnimationFrame(() => { chat.scrollTop = chat.scrollHeight; }); }
 
+/** Día en que se cargó cada cosa: sale del id (empieza con la hora en base 36). */
+function diaDe(item) {
+  const ms = item && item.id ? parseInt(String(item.id).slice(0, -6), 36) : NaN;
+  if (!(ms > 1.7e12 && ms < 4e12)) return '';
+  const d = new Date(ms); d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 10);
+}
+
+/** Separador de día, como en WhatsApp: Hoy, Ayer o la fecha. */
+function separadorDia(dia) {
+  const el = document.createElement('div');
+  el.className = 'dia-sep';
+  const ayer = new Date(); ayer.setDate(ayer.getDate() - 1); ayer.setMinutes(ayer.getMinutes() - ayer.getTimezoneOffset());
+  el.textContent = dia === hoyIso() ? 'Hoy' : dia === ayer.toISOString().slice(0, 10) ? 'Ayer'
+    : new Date(dia + 'T12:00').toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'numeric', year: 'numeric' });
+  return el;
+}
+
 function agregarItem(item) {
   item.id = item.id || uid();
+  const dia = diaDe(item);
+  if (dia && dia !== diaDe(S.chat[S.chat.length - 1])) chat.appendChild(separadorDia(dia));
   S.chat.push(item);
   pintar(item);
   bajar();
@@ -132,7 +152,12 @@ function pintar(item) {
 
 function pintarTodo() {
   chat.innerHTML = '';
-  S.chat.forEach(pintar);
+  let dia = '';
+  S.chat.forEach(i => {
+    const d = diaDe(i);
+    if (d && d !== dia && i.estado !== 'descartado') { chat.appendChild(separadorDia(d)); dia = d; }
+    pintar(i);
+  });
   bajar();
 }
 
@@ -266,7 +291,7 @@ function resumenRegistro(r) {
   if (r.tipo === 'gasto') return `${r.detalle} · ${peso(r.monto)} · ${r.finca} · ${r.medio_pago}${r.medio_pago === 'Cheque' ? ' (cobro ' + fechaCorta(r.fecha) + ')' : ''}${r.inversion ? ' · inversión' : ''}`;
   if (r.tipo === 'insumo') return `${r.movimiento}: ${r.producto} ${num(r.cantidad, 2)} ${r.unidad}${r.cuadro ? ' · cuadro ' + r.cuadro : ''} · ${r.finca}`;
   if (r.tipo === 'deuda') return `Deuda ${r.proveedor} · ${peso(r.monto)}`;
-  if (r.tipo === 'jorge') return `Jorge: ${r.dias_angaco} días Angaco, ${r.dias_albardon} Albardón (semana ${fechaCorta(r.fecha)})`;
+  if (r.tipo === 'jorge') return `Jorge: ${num(r.dias_angaco)} días Angaco, ${num(r.dias_albardon)} Albardón (semana ${fechaCorta(r.fecha)})`;
   if (r.tipo === 'recordatorio') return `${r.tipo_recordatorio}: ${r.detalle}${r.monto ? ' · ' + peso(r.monto) : ''} · ${fechaCorta(r.fecha)}${r.recurrencia && r.recurrencia !== 'Única' ? ' (' + r.recurrencia.toLowerCase() + (r.hasta ? ' hasta ' + fechaCorta(r.hasta) : '') + ')' : ''}`;
   if (r.tipo === 'cheque_emitido') return `Cheque a ${r.proveedor} · ${peso(r.monto)} · cobro ${fechaCorta(r.fecha)}`;
   if (r.tipo === 'sueldo') return `${r.persona}: nuevo semanal ${peso(r.monto)}`;
@@ -280,8 +305,11 @@ function htmlTarjeta(item) {
   if (item.estado === 'guardado' || item.estado === 'anulado' || item.estado === 'en_cola') {
     const icono = { guardado: '✅', anulado: '↩️', en_cola: '🕓' }[item.estado];
     const sub = item.estado === 'en_cola' ? 'Se guarda cuando haya señal' : item.estado === 'anulado' ? 'Anulado' : item.mensaje;
+    // Fecha de la erogación (o del movimiento), para ubicar rápido cuándo se hizo cada cosa.
+    const conFecha = ['gasto', 'insumo', 'deuda', 'aporte_sergio', 'mantenimiento', 'sueldo'].includes(r.tipo) && !(r.tipo === 'gasto' && r.medio_pago === 'Cheque');
+    const fecha = conFecha && r.fecha ? `<b class="fecha-reg">${fechaCorta(r.fecha)}</b> · ` : '';
     const puedeDeshacer = item.estado === 'guardado' && (ini().admin || Date.now() - (item.guardadoEn || 0) < 3600e3);
-    return `<div class="hecho"><span>${icono} ${esc(resumenRegistro(r))}<br><small>${esc(sub || '')}</small></span>
+    return `<div class="hecho"><span>${icono} ${fecha}${esc(resumenRegistro(r))}<br><small>${esc(sub || '')}</small></span>
       ${puedeDeshacer ? '<button class="secundario chico" data-accion="deshacer">Deshacer</button>' : ''}</div>
       ${item.error ? `<div class="aviso">⚠️ ${esc(item.error)}</div>` : ''}`;
   }
