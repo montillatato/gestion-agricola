@@ -188,7 +188,7 @@ function enviar() {
 
 // ───────────────────────── Tarjetas ─────────────────────────
 
-const TITULO_TIPO = { gasto: 'Gasto', insumo: 'Insumo', deuda: 'Compra en cuenta corriente', jorge: 'Días de Jorge', aporte_sergio: 'Aporte de Sergio', cheque_recibido: 'Cheque a cobrar', mantenimiento: 'Mantenimiento', recordatorio: 'Recordatorio', cheque_emitido: 'Cheque a cubrir (ya en costos)', sueldo: 'Nuevo sueldo' };
+const TITULO_TIPO = { gasto: 'Gasto', insumo: 'Insumo', deuda: 'Compra en cuenta corriente', jorge: 'Sueldo y días de Jorge', aporte_sergio: 'Aporte de Sergio', cheque_recibido: 'Cheque a cobrar', mantenimiento: 'Mantenimiento', recordatorio: 'Recordatorio', cheque_emitido: 'Cheque a cubrir (ya en costos)', sueldo: 'Nuevo sueldo' };
 const ini = () => S.ini || { fincas: ['Angaco'], categorias: [], medios: [], movimientos: [], unidades: [], cuadros: [], productos: [], personas: [], proveedores: [] };
 const cuadrosDe = finca => ['', ...ini().cuadros.filter(c => c.finca === finca).map(c => c.cuadro)];
 
@@ -235,9 +235,11 @@ const CAMPOS = {
     { k: 'notas', et: 'Notas', t: 'text', ancho: true }
   ],
   jorge: [
-    { k: 'fecha', et: 'Semana (cierra el sábado)', t: 'date', ancho: true },
+    { k: 'fecha_pago', et: 'Fecha de pago', t: 'date', ancho: true },
     { k: 'dias_angaco', et: 'Días Angaco', t: 'number' },
     { k: 'dias_albardon', et: 'Días Albardón', t: 'number' },
+    { k: 'monto', et: 'Sueldo pagado ($) · 0 si ya estaba cargado', t: 'number', ancho: true },
+    { k: 'medio_pago', et: 'Medio de pago', t: 'select', op: () => ini().medios, ancho: true },
     { k: 'notas', et: 'Notas', t: 'text', ancho: true }
   ],
   aporte_sergio: [
@@ -291,7 +293,7 @@ function resumenRegistro(r) {
   if (r.tipo === 'gasto') return `${r.detalle} · ${peso(r.monto)} · ${r.finca} · ${r.medio_pago}${r.medio_pago === 'Cheque' ? ' (cobro ' + fechaCorta(r.fecha) + ')' : ''}${r.inversion ? ' · inversión' : ''}`;
   if (r.tipo === 'insumo') return `${r.movimiento}: ${r.producto} ${num(r.cantidad, 2)} ${r.unidad}${r.cuadro ? ' · cuadro ' + r.cuadro : ''} · ${r.finca}`;
   if (r.tipo === 'deuda') return `Deuda ${r.proveedor} · ${peso(r.monto)}`;
-  if (r.tipo === 'jorge') return `Jorge: ${num(r.dias_angaco)} días Angaco, ${num(r.dias_albardon)} Albardón (semana ${fechaCorta(r.fecha)})`;
+  if (r.tipo === 'jorge') return `Jorge: ${num(r.dias_angaco)} días Angaco, ${num(r.dias_albardon)} Albardón${r.monto ? ' · ' + peso(r.monto) : ''} (semana ${fechaCorta(r.fecha)})`;
   if (r.tipo === 'recordatorio') return `${r.tipo_recordatorio}: ${r.detalle}${r.monto ? ' · ' + peso(r.monto) : ''} · ${fechaCorta(r.fecha)}${r.recurrencia && r.recurrencia !== 'Única' ? ' (' + r.recurrencia.toLowerCase() + (r.hasta ? ' hasta ' + fechaCorta(r.hasta) : '') + ')' : ''}`;
   if (r.tipo === 'cheque_emitido') return `Cheque a ${r.proveedor} · ${peso(r.monto)} · cobro ${fechaCorta(r.fecha)}`;
   if (r.tipo === 'sueldo') return `${r.persona}: nuevo semanal ${peso(r.monto)}`;
